@@ -17,4 +17,6 @@
 
 세이브 파일은 브라우저 안에서만 읽으며 어디에도 업로드되지 않습니다. Chrome / Edge 권장.
 
+방문 수 집계를 위해 [GoatCounter](https://www.goatcounter.com)를 씁니다. 쿠키 없이 페이지 방문 사실(시각, 유입 경로, 브라우저 종류)만 기록하며 세이브 내용은 보내지 않습니다.
+
 Noita는 Nolla Games의 게임이며, 이 프로젝트는 Nolla Games와 무관합니다.
