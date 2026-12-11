@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Noita Wrapped</title>
+<meta name="description" content="노이타 세이브 폴더를 연결하면 올해의 런을 정산해 주는 비공식 팬메이드 페이지">
 <style>
 @font-face{font-family:"DungGeunMo";src:url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_six@1.2/DungGeunMo.woff") format("woff");font-display:swap}
 :root{--bg:#0a0710;--ink:#f3ead8;--dim:#a89f8d;--gold:#f5c542;--purple:#b98cff;--line:#2c2140;
@@ -32,6 +33,8 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .path code:hover{border-color:var(--gold)}
 #msg{min-height:24px;margin-top:18px;color:var(--purple);font-size:16px}
 #msg.err{color:#ff7a7a}
+.lang{position:fixed;top:14px;right:16px;color:var(--dim);font-size:15px;text-decoration:none;border-bottom:1px solid var(--line)}
+.lang:hover{color:var(--gold)}
 body.drag #landing{outline:4px dashed var(--gold);outline-offset:-16px}
 
 /* ── viewer ── */
@@ -58,9 +61,10 @@ body.drag #landing{outline:4px dashed var(--gold);outline-offset:-16px}
 <body>
 
 <section id="landing">
+  <a class="lang" id="lang" href="en/">English</a>
   <div class="box">
     <h1 class="logo">NOITA<span>WRAPPED</span></h1>
-    <p class="tag">몇 번 죽었고, 어디서 죽었고, 누가 죽였는지.<br>세이브 폴더만 연결하면 올해의 노이타가 정산됩니다.</p>
+    <p class="tag" id="tag">몇 번 죽었고, 어디서 죽었고, 누가 죽였는지.<br>세이브 폴더만 연결하면 올해의 노이타가 정산됩니다.</p>
     <button class="cta" id="pick">세이브 폴더 연결</button>
     <div class="row">
       <button class="ghost" id="again" hidden>지난번 폴더 다시 열기</button>
@@ -68,7 +72,7 @@ body.drag #landing{outline:4px dashed var(--gold);outline-offset:-16px}
       <input type="file" id="dirInput" webkitdirectory multiple hidden>
     </div>
     <div id="msg"></div>
-    <div class="path">
+    <div class="path" id="pathBox">
       <b>폴더 위치</b> — 선택 창 주소 표시줄에 붙여넣으세요 (클릭하면 복사)
       <code id="pathCopy">%USERPROFILE%\AppData\LocalLow\Nolla_Games_Noita\save00</code>
       <b>save00</b> 폴더를 고르면 됩니다. 창에 끌어다 놓아도 돼요.<br>
@@ -96,6 +100,24 @@ body.drag #landing{outline:4px dashed var(--gold);outline-offset:-16px}
 
 <script>
 'use strict';
+/* ═════════════ 언어 ═════════════ */
+const EN=document.documentElement.lang==='en'||/[?&]lang=en\b/.test(location.search);
+const t=(ko,en)=>EN?en:ko;
+if(EN){
+  const set=(id,h)=>{document.getElementById(id).innerHTML=h};
+  document.documentElement.lang='en';
+  set('tag','How many times you died, where, and who did it.<br>Connect your save folder and get your year in Noita.');
+  set('pick','Connect save folder');set('again','Reopen last folder');set('alt','Not working? Upload folder instead');
+  set('pathBox','<b>Where it is</b>: paste this into the folder picker\'s address bar (click to copy)'+
+    '<code id="pathCopy">%USERPROFILE%\\AppData\\LocalLow\\Nolla_Games_Noita\\save00</code>'+
+    'Pick the <b>save00</b> folder. You can also drag it onto this page.<br>'+
+    'Linux (Proton): <b style="word-break:break-all">~/.steam/steam/steamapps/compatdata/881100/pfx/drive_c/users/steamuser/AppData/LocalLow/Nolla_Games_Noita/save00</b><br>'+
+    'Files are read only inside this browser and never uploaded anywhere.');
+  set('save','Save this card (PNG)');set('copy','Copy to clipboard');set('saveAll','Save all');set('back','Other folder');
+  document.getElementById('prev').setAttribute('aria-label','Previous');document.getElementById('next').setAttribute('aria-label','Next');
+  const l=document.getElementById('lang');l.textContent='한국어';l.href=/\/en\/?$/.test(location.pathname)?'../':location.pathname;
+}
+const RD=t('런 기록 읽는 중…','Reading runs…');
 /* ═════════════ 데이터 읽기 ═════════════ */
 const $=id=>document.getElementById(id);
 const dec=s=>s.replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
@@ -143,12 +165,12 @@ async function readHandle(root){
     if(!st&&h.name==='stats'){st=h;h=null}
     sessions=st&&await sub(st,'sessions');
   }
-  if(!sessions)throw new Error('여기엔 stats/sessions 폴더가 없어요. save00 폴더를 골라주세요.');
+  if(!sessions)throw new Error(t('여기엔 stats/sessions 폴더가 없어요. save00 폴더를 골라주세요.','No stats/sessions folder in here. Pick the save00 folder.'));
   const fh=[];for await(const e of sessions.values())if(e.kind==='file'&&/_(stats|kills)\.xml$/.test(e.name))fh.push(e);
   const files=[];
   for(let i=0;i<fh.length;i+=48){
     files.push(...await Promise.all(fh.slice(i,i+48).map(async e=>({name:e.name,text:await(await e.getFile()).text()}))));
-    msg(`런 기록 읽는 중… ${Math.min(i+48,fh.length)} / ${fh.length}`);
+    msg(`${RD} ${Math.min(i+48,fh.length)} / ${fh.length}`);
   }
   let flags=[],orbs=0;
   const pers=h&&h!==sessions&&await sub(h,'persistent');
@@ -165,11 +187,11 @@ async function readFileList(list){
     if(/(^|\/)sessions\/\d{8}-\d{6}_(stats|kills)\.xml$/.test(p))ses.push(f);
     else if(/persistent\/flags\/[^/]+$/.test(p))flags.push(f.name);
     else if(/persistent\/orbs_new\/\d+$/.test(p))orbs++;}
-  if(!ses.length)throw new Error('런 기록을 찾지 못했어요. save00 폴더를 골라주세요.');
+  if(!ses.length)throw new Error(t('런 기록을 찾지 못했어요. save00 폴더를 골라주세요.','Could not find any runs. Pick the save00 folder.'));
   const files=[];
   for(let i=0;i<ses.length;i+=48){
     files.push(...await Promise.all(ses.slice(i,i+48).map(async f=>({name:f.name,text:await f.text()}))));
-    msg(`런 기록 읽는 중… ${Math.min(i+48,ses.length)} / ${ses.length}`);
+    msg(`${RD} ${Math.min(i+48,ses.length)} / ${ses.length}`);
   }
   return {files,flags,orbs};
 }
@@ -183,28 +205,28 @@ const idb=(mode,val)=>new Promise(res=>{try{const o=indexedDB.open('noita-wrappe
 let DATA=null;
 async function ingest(raw){
   const runs=buildRuns(raw.files);
-  if(!runs.length)throw new Error('런 기록이 비어 있어요.');
+  if(!runs.length)throw new Error(t('런 기록이 비어 있어요.','No runs recorded yet.'));
   DATA={runs,flags:raw.flags||[],orbs:raw.orbs||0};
   msg('');startViewer();
 }
 window.__ingest=ingest;
 async function openHandle(h){
-  try{msg('읽는 중…');const raw=await readHandle(h);idb('readwrite',h);await ingest(raw)}catch(e){msg(e.message||String(e),true)}
+  try{msg(t('읽는 중…','Reading…'));const raw=await readHandle(h);idb('readwrite',h);await ingest(raw)}catch(e){msg(e.message||String(e),true)}
 }
 $('pick').onclick=async()=>{
   if(!window.showDirectoryPicker){$('dirInput').click();return}
   try{openHandle(await showDirectoryPicker({id:'noita-save',mode:'read'}))}
-  catch(e){if(e.name!=='AbortError')msg('이 폴더는 브라우저가 직접 열 수 없대요. 아래 "폴더 업로드 방식"을 써보세요.',true)}
+  catch(e){if(e.name!=='AbortError')msg(t('이 폴더는 브라우저가 직접 열 수 없대요. 아래 "폴더 업로드 방식"을 써보세요.','The browser cannot open this folder directly. Try "Upload folder instead" below.'),true)}
 };
 $('alt').onclick=()=>$('dirInput').click();
-$('dirInput').onchange=async e=>{try{msg('읽는 중…');await ingest(await readFileList([...e.target.files]))}catch(err){msg(err.message,true)}e.target.value=''};
-$('pathCopy').onclick=()=>navigator.clipboard.writeText($('pathCopy').textContent).then(()=>msg('경로를 복사했어요. 폴더 선택 창 주소줄에 붙여넣으세요.'));
+$('dirInput').onchange=async e=>{try{msg(t('읽는 중…','Reading…'));await ingest(await readFileList([...e.target.files]))}catch(err){msg(err.message,true)}e.target.value=''};
+$('pathCopy').onclick=()=>navigator.clipboard.writeText($('pathCopy').textContent).then(()=>msg(t('경로를 복사했어요. 폴더 선택 창 주소줄에 붙여넣으세요.','Path copied. Paste it into the address bar of the folder picker.')));
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
 addEventListener('dragleave',()=>document.body.classList.remove('drag'));
 addEventListener('drop',async e=>{e.preventDefault();document.body.classList.remove('drag');
   const it=e.dataTransfer.items&&e.dataTransfer.items[0];
   if(it&&it.getAsFileSystemHandle){const h=await it.getAsFileSystemHandle();if(h&&h.kind==='directory')return openHandle(h)}
-  msg('폴더를 끌어다 놓아주세요. 안 되면 "세이브 폴더 연결" 버튼을 쓰세요.',true)});
+  msg(t('폴더를 끌어다 놓아주세요. 안 되면 "세이브 폴더 연결" 버튼을 쓰세요.','Drop a folder here, or use the "Connect save folder" button.'),true)});
 idb('readonly').then(h=>{if(h&&h.queryPermission){$('again').hidden=false;
   $('again').onclick=async()=>{if(await h.requestPermission({mode:'read'})==='granted')openHandle(h)}}});
 
@@ -216,21 +238,51 @@ const zoneOf=r=>{if(Math.abs(r.x)>WORLD_W/2)return '평행세계';let z=ZONES[0]
 const ZORDER=['지상·하늘','광산','석탄 갱도','눈 덮인 심층부','히시 기지','지하 정글','금고','예술의 사원','연구소','그 아래 (지옥)','성스러운 산','평행세계'];
 const FUNNEL=[['광산','$biome_coalmine'],['석탄 갱도','$biome_excavationsite'],['눈 덮인 심층부','$biome_snowcave'],['히시 기지','$biome_snowcastle'],
   ['지하 정글','$biome_rainforest'],['금고','$biome_vault'],['예술의 사원','$biome_crypt'],['연구소','$biome_boss_arena'],['작업 완수','$biome_boss_victoryroom']];
-const NAMES={longleg:'Hämis',rat:'Rotta',bat:'Lepakko',fly:'Amppari',firebug:'Tulikärpänen',miner_weak:'Tappurahiisi',miner:'Tappurahiisi',
+const ZEN={'지상·하늘':'Surface & Sky','광산':'Mines','성스러운 산':'Holy Mountain','석탄 갱도':'Coal Pits','눈 덮인 심층부':'Snowy Depths','히시 기지':'Hiisi Base',
+  '지하 정글':'Underground Jungle','금고':'The Vault','예술의 사원':'Temple of the Art','연구소':'The Laboratory','그 아래 (지옥)':'Below (Hell)','평행세계':'Parallel World',
+  '작업 완수':'The Work (win)','런 시작':'Runs started'};
+const zn=n=>EN?(ZEN[n]||n):n;
+const NAMES={boss_pit:'Sauvojen tuntija',boss_dragon:'Suomuhauki',boss_centipede:'Kolmisilmä',boss_alchemist:'Ylialkemisti',boss_wizard:'Mestarien mestari',
+  boss_ghost:'Unohdettu',boss_robot:'Kolmisilmän silmä',boss_limbs:'Kolmisilmän koipi',firemage:'Stendari',firemage_weak:'Stendari',playerghost:'Kummitus',
+  iceskull:'Jäätiö',fireskull:'Liekkiö',thunderskull:'Sähkiö',bigbat:'Suurlepakko',bigfirebug:'Suurtulikärpänen',lukki:'Lukki',drone_lasership:'Jättilaser-lennokki',
+  drone_physics:'Lennokki',bloom:'Puska',scavenger_glue:'Liimahiisi',scavenger_invis:'Häivehiisi',scavenger_shield:'Kilpihiisi',goblin_bomb:'Sähikäismenninkäinen',
+  phantom_a:'Spiraalikalma',phantom_b:'Kiukkukalma',wizard_dark:'Sokaisunmestari',wizard_tele:'Siirtäjämestari',wizard_returner:'Palauttajamestari',
+  wizard_twitchy:'Kouristusmestari',wizard_poly:'Muodonmuutosmestari',wizard_swapper:'Vaihdosmestari',wizard_neutral:'Maadoittajamestari',wizard_hearty:'Haavoittajamestari',
+  wizard_homing:'Kohdennusmestari',wizard_weaken:'Turvattomuusmestari',shooterflower:'Plasmakukka',skullfly:'Kallokärpänen',tank_rocket:'IT-Tankki',tank_super:'Laser-tankki',
+  shotgunner_hell:'Haulikkohiisi',wraith:'Hyypiö',wraith_glowing:'Hohtava hyypiö',wraith_storm:'Ukkoshyypiö',giant:'Hiidenkivi',giantshooter:'Äiti',alchemist:'Alkemisti',
+  ant:'Murkku',maggot:'Toukka',wolf:'Susi',duck:'Ankka',eel:'Nahkiainen',ghost:'Houre',monk:'Munkki',necromancer:'Hahmonvaihtaja',roboguard:'Robottikyttä',
+  assassin:'Salamurhaajarobotti',flamer:'Liekkari',icer:'Jäähdytyslaite',lasershooter:'Mulkkio',missilecrab:'Heinäsirkka',spearbot:'Peitsivartija',
+  worm_end:'Helvetinmato',worm_skull:'Kalmamato',ultimate_killer:'Kauhuhirviö',miner_fire:'Tulihiisi',miner_santa:'Jouluhiisi',fungus_giga:'Huhtasieni',
+  propane_tank:t('프로판 탱크','Propane tank'),player_rng_items:'Minä',longleg:'Hämis',rat:'Rotta',bat:'Lepakko',fly:'Amppari',firebug:'Tulikärpänen',miner_weak:'Tappurahiisi',miner:'Tappurahiisi',
   shotgunner_weak:'Heikko haulikkohiisi',shotgunner:'Haulikkohiisi',scavenger_grenade:'Kranuhiisi',scavenger_smg:'Rynkkyhiisi',sniper:'Snipuhiisi',
   scavenger_leader:'Toimari',scavenger_heal:'Parantajahiisi',scavenger_poison:'Myrkkyhiisi',scavenger_clusterbomb:'Isohiisi',scavenger_mine:'Miinankylväjä',
   slimeshooter:'Limanuljaska',slimeshooter_weak:'Heikko limanuljaska',acidshooter:'Happonuljaska',blob:'Kiukkumöykky',miniblob:'Möykky',
   zombie:'Hurtta',zombie_weak:'Heikko hurtta',skullrat:'Kallorotta',fungus:'Laahustussieni',fungus_big:'Nuijamalikka',tank:'KK-Tankki',
   tentacler:'Turso',tentacler_small:'Pikkuturso',worm_big:'Jättimato',worm:'Mato',worm_tiny:'Pikkumato',necromancer_super:'Skoude',
   necromancer_shop:'Stevari',thundermage:'Ukkoshiisi',fish:'Eväkäs',frog:'Konna',frog_big:'Jättikonna',sheep:'Lammas',player:'Minä',
-  exploding_deer:'폭발 사슴 (주문)',swarm_wasp:'말벌 떼 (주문)',pollen:'꽃가루',bomb:'폭탄',acidshot:'산성탄'};
-const N=v=>Math.round(v).toLocaleString('ko-KR');
-const dur=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60;return h?`${h}시간 ${m}분`:m?`${m}분 ${c}초`:`${c}초`};
-const md=d=>`${d.getMonth()+1}월 ${d.getDate()}일`;
+  exploding_deer:t('폭발 사슴 (주문)','Exploding deer (spell)'),swarm_wasp:t('말벌 떼 (주문)','Wasp swarm (spell)'),pollen:t('꽃가루','Pollen'),bomb:t('폭탄','Bomb'),acidshot:t('산성탄','Acid ball')};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const N=v=>Math.round(v).toLocaleString(EN?'en-US':'ko-KR');
+const dur=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),c=s%60;
+  return EN?(h?`${h}h ${m}m`:m?`${m}m ${c}s`:`${c}s`):(h?`${h}시간 ${m}분`:m?`${m}분 ${c}초`:`${c}초`)};
+const md=d=>EN?`${MON[d.getMonth()]} ${d.getDate()}`:`${d.getMonth()+1}월 ${d.getDate()}일`;
+/* 영문판: 세이브 언어와 무관하게 id에서 영어 이름을 만든다 */
+const latin=s=>!!s&&!/[^\u0000-ɏ -⁯]/.test(s);
+const human=id=>id.replace(/^\$damage_/,'').replace(/_/g,' ');
+const DMG_EN={plasmabeam:'plasma beam',physicshit:'physics hit',rock_curse:'rock curse',orb_blood:'blood orb',radioactive:'toxic sludge',frommaterial:'material'};
+const MAT_EN={'산':'acid','용암':'lava','얼어붙는 증기':'freezing vapour','얼어붙는 액체':'freezing liquid','저주받은 바위':'cursed rock',
+  '탐욕의 저주를 받은 바위':'greed-cursed rock','독성 가스':'toxic gas','독성 슬러지':'toxic sludge','독':'poison'};
+const dmgLabel=r=>{if(!EN)return r.dmg||'알 수 없음';
+  const id=r.dmgId;if(id.startsWith('$damage_')){const k=id.slice(8);return DMG_EN[k]||human(k)}
+  const s=id||r.dmg;if(latin(s))return s.replace(/^damage from /,'');
+  const m=s.match(/:\s*(.+)$/);return m?(MAT_EN[m[1]]?'material: '+MAT_EN[m[1]]:'material damage'):'unknown'};
+const extraOf=r=>!r.extra?'':EN&&!latin(r.extra)?' (polymorphed)':' '+r.extra;
 const topN=(map,n)=>Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,n);
 const tally=(arr,f)=>{const m={};for(const x of arr){const k=f(x);if(k)m[k]=(m[k]||0)+1}return m};
 const maxBy=(arr,f)=>arr.reduce((b,x)=>b==null||f(x)>f(b)?x:b,null);
-const cause=r=>(r.killer?(r.killer.startsWith('$')?(NAMES[r.killerId]||r.killerId||r.killer):r.killer):r.dmg)||'알 수 없음';
+const cause=r=>{if(!EN)return (r.killer?(r.killer.startsWith('$')?(NAMES[r.killerId]||r.killerId||r.killer):r.killer):r.dmg)||'알 수 없음';
+  const k=r.killerId?(NAMES[r.killerId]||(latin(r.killer)&&!r.killer.startsWith('$')?r.killer:human(r.killerId))):(latin(r.killer)?r.killer:'');
+  return k||dmgLabel(r)};
 const dmgClass=r=>{const s=(r.dmgId+' '+r.dmg).toLowerCase();
   return /explosion|폭발/.test(s)?'explosion':/fire|불/.test(s)?'fire':/electric|전기|bzzt/.test(s)?'electric':/material|물질|저주/.test(s)?'material':
     /projectile|발사체/.test(s)?'projectile':/melee|근접|bite/.test(s)?'melee':'other'};
@@ -244,7 +296,7 @@ function compute(year){
     seconds:sum(r=>r.pt),kills:sum(r=>r.kills),kicks:sum(r=>r.kicks),shots:sum(r=>r.shots),teleports:sum(r=>r.teleports),
     wandsEdited:sum(r=>r.wandsEdited),dmgTaken:sum(r=>r.dmgTaken<1e6?r.dmgTaken:0),dmgGlitch:R.filter(r=>r.dmgTaken>=1e6).length,gold:sum(r=>r.gold<1e9?r.gold:0)});
   S.avg=S.real?real.reduce((a,r)=>a+r.pt,0)/S.real:0;
-  S.dmgTop=topN(tally(deaths,r=>r.dmg||'알 수 없음'),6);
+  S.dmgTop=topN(tally(deaths,dmgLabel),6);
   S.killerTop=topN(tally(deaths.filter(r=>r.killer),cause),6);
   S.selfKills=deaths.filter(r=>r.killerId==='player'||/^(미나|Minä)$/.test(r.killer)).length;
   S.godKills=deaths.filter(r=>r.killerId==='necromancer_shop'||r.killerId==='necromancer_super').length;
@@ -264,7 +316,7 @@ function compute(year){
   const km={};for(const r of R)for(const k in r.killMap)km[k]=(km[k]||0)+r.killMap[k];
   const idName={};for(const r of all)if(r.killerId&&r.killer&&!r.killer.startsWith('$'))idName[r.killerId]=r.killer;
   S.species=Object.keys(km).length;
-  S.killTop=topN(km,7).map(([k,v])=>[idName[k]||NAMES[k]||k,v]);
+  S.killTop=topN(km,7).map(([k,v])=>[EN?(NAMES[k]||(latin(idName[k])?idName[k]:human(k))):(idName[k]||NAMES[k]||k),v]);
   S.funnel=[['런 시작',S.real],...FUNNEL.map(([n,b])=>[n,real.filter(r=>r.biomes.includes(b)).length])];
   S.biomes=new Set(R.flatMap(r=>r.biomes)).size;
   const hours=Array(24).fill(0);for(const r of R)hours[r.date.getHours()]++;S.hours=hours;
@@ -276,19 +328,22 @@ function compute(year){
   let best=0,cur=0,prev=null;for(const t of Object.keys(days).map(Number).sort((a,b)=>a-b)){cur=prev!=null&&Math.round((t-prev)/864e5)===1?cur+1:1;best=Math.max(best,cur);prev=t}
   S.streak=best;
   const mo=tally(R,r=>r.date.getFullYear()*100+r.date.getMonth()+1);
-  S.months=Object.keys(mo).sort().slice(-12).map(k=>[(year==='all'?String(k).slice(2,4)+'.':'')+(+String(k).slice(4))+'월',mo[k]]);
+  S.months=Object.keys(mo).sort().slice(-12).map(k=>[EN?MON[+String(k).slice(4)-1]+(year==='all'?"\n'"+String(k).slice(2,4):''):(year==='all'?String(k).slice(2,4)+'.':'')+(+String(k).slice(4))+'월',mo[k]]);
   const F=DATA.flags,c=re=>F.filter(f=>re.test(f)).length;
   S.flags=F.length?{spells:c(/^action_/),perks:c(/^perk_picked_/),bosses:c(/^(miniboss_|boss_)/),secrets:c(/^secret_/),cards:c(/^card_unlocked_/),
     endings:c(/^progress_ending/),orbs:DATA.orbs||c(/^progress_orb_pickup_/),ngplus:F.includes('progress_ngplus')}:null;
   // 유형
-  const P={explosion:['걸어다니는\n프로판 탱크','폭발은 예술이고, 당신은 그 작품이었습니다.'],fire:['인간 횃불','물병은 마시라고 있는 게 아닙니다.'],
+  const P=EN?{explosion:['Walking\nPropane Tank','Explosions are art, and you were the artwork.'],fire:['Human Torch','That water flask was not for drinking.'],
+    electric:['Conductor','Water + electricity = a lesson.'],material:['Failed Chemistry\nExperiment','You stepped in that liquid first and thought about it later.'],
+    projectile:['Hiisi Firing Range\nMoving Target','Shotguns hurt up close.'],melee:['A Snack for Hämis','We told you not to get close.'],other:['Death Collector','Who knew there were this many ways to die.']}:
+   {explosion:['걸어다니는\n프로판 탱크','폭발은 예술이고, 당신은 그 작품이었습니다.'],fire:['인간 횃불','물병은 마시라고 있는 게 아닙니다.'],
     electric:['전도체','물 + 전기 = 배움.'],material:['화학 실험\n실패작','그 액체, 일단 밟아보고 생각했죠?'],
     projectile:['히시 사격장의\n움직이는 표적','샷건은 가까이서 맞으면 아픕니다.'],melee:['하미스의 간식','가까이 오지 말라고 했잖아요.'],other:['죽음 수집가','사인이 이렇게 다양할 수도 있군요.']};
   S.persona=P[S.classTop[0]];
   const tags=[];
-  if(S.wins)tags.push(`#작업완수×${S.wins}`);if(S.rerolls>=5)tags.push(`#리롤×${S.rerolls}`);if(S.selfKills)tags.push(`#자폭×${S.selfKills}`);
-  if(S.godKills)tags.push('#신들의분노');if(S.night>=R.length*.12)tags.push('#새벽런');if(S.poly)tags.push('#변이사망');
-  if(S.hamis)tags.push('#하미스는친구가아니다');if(S.kicks>=1000)tags.push(`#발차기×${N(S.kicks)}`);
+  if(S.wins)tags.push(t(`#작업완수×${S.wins}`,`#TheWork×${S.wins}`));if(S.rerolls>=5)tags.push(t(`#리롤×${S.rerolls}`,`#Rerolls×${S.rerolls}`));if(S.selfKills)tags.push(t(`#자폭×${S.selfKills}`,`#KilledByMinä×${S.selfKills}`));
+  if(S.godKills)tags.push(t('#신들의분노','#GodsAreAngry'));if(S.night>=R.length*.12)tags.push(t('#새벽런','#3amRuns'));if(S.poly)tags.push(t('#변이사망','#DiedAsASheep'));
+  if(S.hamis)tags.push(t('#하미스는친구가아니다','#HämisIsNotAFriend'));if(S.kicks>=1000)tags.push(t(`#발차기×${N(S.kicks)}`,`#Kicks×${N(S.kicks)}`));
   S.tags=tags.slice(0,6);
   return S;
 }
@@ -354,7 +409,7 @@ function frame(S,kicker,title){
   txt(kicker,M,150,38,ACC,{i:0});
   const y=txt(title,M,214,fit(title,W-2*M,84),INK,{i:.5,lh:1.15,shadow:'#000a'});
   rect(M,H-150,W-2*M,4,'#ffffff22');
-  txt('NOITA WRAPPED '+S.label,M,H-122,32,ACC);txt('비공식 팬메이드',W-M,H-118,26,DIM,{align:'right'});
+  txt('NOITA WRAPPED '+S.label,M,H-122,32,ACC);txt(t('비공식 팬메이드','unofficial fan project'),W-M,H-118,26,DIM,{align:'right'});
   return y}
 const note=(s,y,i=9,c=INK)=>txt(s,M,y,40,c,{i,maxW:W-2*M,lh:1.4});
 
@@ -365,63 +420,63 @@ const SLIDES=[
   txt('NOITA',W/2,900,200,'#f5c542',{align:'center',shadow:'#5a2c0a',i:1});
   txt('WRAPPED',W/2,1100,150,'#b98cff',{align:'center',shadow:'#36206a',i:2});
   txt(S.label,W/2,1290,96,INK,{align:'center',i:3});
-  txt(`${N(S.runs)}번의 런 · ${dur(S.seconds)}`,W/2,1460,46,DIM,{align:'center',i:5});
-  txt('올해도 광산은 당신을 기다렸습니다.',W/2,1540,40,DIM,{align:'center',i:6});
-  txt('▶ 눌러서 넘기기',W/2,H-130,30,'#ffffff66',{align:'center',i:9})}},
+  txt(t(`${N(S.runs)}번의 런 · ${dur(S.seconds)}`,`${N(S.runs)} runs · ${dur(S.seconds)}`),W/2,1460,46,DIM,{align:'center',i:5});
+  txt(t('올해도 광산은 당신을 기다렸습니다.','The mines waited for you this year, too.'),W/2,1540,40,DIM,{align:'center',i:6});
+  txt(t('▶ 눌러서 넘기기','▶ tap to continue'),W/2,H-130,30,'#ffffff66',{align:'center',i:9})}},
 {pal:'mana',draw(S){
-  let y=frame(S,'동굴에서 보낸 시간','지상보다 지하가\n익숙해진 한 해');
+  let y=frame(S,t('동굴에서 보낸 시간','Time spent in the caves'),t('지상보다 지하가\n익숙해진 한 해','More time below\nthan above'));
   y=txt(N(cnt(S.seconds/3600)),M,y+50,300,ACC,{i:1,shadow:'#0008'});
-  txt(`시간  (${N(S.days)}일에 걸쳐)`,M,y-10,48,INK,{i:2});
+  txt(t(`시간  (${N(S.days)}일에 걸쳐)`,`hours  (across ${N(S.days)} days)`),M,y-10,48,INK,{i:2});
   y+=100;const bw=(W-2*M)/24,mx=Math.max(...S.hours,1);
   S.hours.forEach((v,h)=>{const hh=260*v/mx*A(3+h*.1);rect(M+h*bw+4,y+270-hh,bw-8,hh,h===S.peakHour?ACC:'#ffffff40')});
-  [0,6,12,18,23].forEach(h=>txt(h+'시',M+h*bw+bw/2,y+284,26,DIM,{align:'center',i:4}));
+  [0,6,12,18,23].forEach(h=>txt(h+t('시',':00'),M+h*bw+bw/2,y+284,26,DIM,{align:'center',i:4}));
   y+=370;
-  y=note(`가장 자주 내려간 시간은 ${S.peakHour}시.`,y,6);
-  y=note(`런 한 판 평균 ${dur(S.avg)}, ${S.streak}일 연속으로 출근한 적도 있습니다.`,y+10,7,DIM);
-  if(S.night)note(`새벽(0~5시)에 시작한 런 ${N(S.night)}번. 한 판만 더의 결과입니다.`,y+10,8,DIM)}},
+  y=note(t(`가장 자주 내려간 시간은 ${S.peakHour}시.`,`Your favorite hour to descend: ${S.peakHour}:00.`),y,6);
+  y=note(t(`런 한 판 평균 ${dur(S.avg)}, ${S.streak}일 연속으로 출근한 적도 있습니다.`,`Average run: ${dur(S.avg)}. Longest streak: ${S.streak} days in a row.`),y+10,7,DIM);
+  if(S.night)note(t(`새벽(0~5시)에 시작한 런 ${N(S.night)}번. 한 판만 더의 결과입니다.`,`${N(S.night)} runs started between midnight and 5am. "Just one more run."`),y+10,8,DIM)}},
 {pal:'blood',draw(S){
-  let y=frame(S,'사망 횟수','당신은 올해');
+  let y=frame(S,t('사망 횟수','Death count'),t('당신은 올해','This year you died'));
   y=txt(N(cnt(S.deaths)),M,y+30,340,ACC,{i:1,shadow:'#0008'});
-  y=txt('번 죽었습니다',M,y-20,72,INK,{i:2});
+  y=txt(t('번 죽었습니다','times'),M,y-20,72,INK,{i:2});
   const cw=(W-2*M-30)/2;y+=70;
-  tile(M,y,cw,210,'작업 완수 (승리)',N(S.wins)+'번',4,'#f5c542');tile(M+cw+30,y,cw,210,'승률',(S.real?(S.wins/S.real*100).toFixed(1):'0')+'%',5,'#f5c542');
-  tile(M,y+240,cw,210,'1분 안에 버린 런',N(S.rerolls)+'번',6);tile(M+cw+30,y+240,cw,210,'첫 성산 전에 사망',N(S.beforeHM)+'번',7);
+  tile(M,y,cw,210,t('작업 완수 (승리)','Wins (The Work)'),N(S.wins)+t('번',''),4,'#f5c542');tile(M+cw+30,y,cw,210,t('승률','Win rate'),(S.real?(S.wins/S.real*100).toFixed(1):'0')+'%',5,'#f5c542');
+  tile(M,y+240,cw,210,t('1분 안에 버린 런','Runs dropped in <1 min'),N(S.rerolls)+t('번',''),6);tile(M+cw+30,y+240,cw,210,t('첫 성산 전에 사망','Died before 1st Holy Mtn'),N(S.beforeHM)+t('번',''),7);
   y+=520;
-  y=note(S.rerolls>=10?`시작 지팡이가 마음에 안 들어서 ${N(S.rerolls)}번 새로 팠습니다. 리롤도 실력입니다.`:'노이타에서 죽음은 실패가 아닙니다. 콘텐츠입니다.',y,8);
-  note('Skill issue? 아니요, 이건 노이타입니다.',y+14,9,DIM)}},
+  y=note(S.rerolls>=10?t(`시작 지팡이가 마음에 안 들어서 ${N(S.rerolls)}번 새로 팠습니다. 리롤도 실력입니다.`,`You restarted ${N(S.rerolls)} times because the starting wand was not good enough. Rerolling is a skill.`):t('노이타에서 죽음은 실패가 아닙니다. 콘텐츠입니다.','In Noita, death is not failure. It is content.'),y,8);
+  note(t('Skill issue? 아니요, 이건 노이타입니다.','Skill issue? No. This is Noita.'),y+14,9,DIM)}},
 {pal:'lava',draw(S){
-  let y=frame(S,'사인 TOP '+S.dmgTop.length,'무엇이 당신을\n죽였나');
+  let y=frame(S,t('사인 TOP ','Causes of death TOP ')+S.dmgTop.length,t('무엇이 당신을\n죽였나','What killed you'));
   y=bars(S.dmgTop,y+70)+30;
   const c=S.classTop[0],n=S.byClass;
-  const line=c==='explosion'?`폭발 ${N(n.explosion)}회. 그중 몇 번이 본인 지팡이였는지는 묻지 않겠습니다.`:
-    c==='fire'?'불은 물로 끄면 됩니다. 물병을 들고 있었다면요.':c==='material'?'정체 모를 액체는 일단 밟아보는 타입이시군요.':
-    c==='electric'?'물속에서 전기 주문. 과학 시간이었습니다.':'모든 것이 당신을 죽입니다.';
+  const line=c==='explosion'?t(`폭발 ${N(n.explosion)}회. 그중 몇 번이 본인 지팡이였는지는 묻지 않겠습니다.`,`${N(n.explosion)} explosions. We will not ask how many came from your own wand.`):
+    c==='fire'?t('불은 물로 끄면 됩니다. 물병을 들고 있었다면요.','Fire can be put out with water. If only you had been holding a flask.'):c==='material'?t('정체 모를 액체는 일단 밟아보는 타입이시군요.','You are the "step in the mystery liquid first" type.'):
+    c==='electric'?t('물속에서 전기 주문. 과학 시간이었습니다.','Electric spells, underwater. It was a science lesson.'):t('모든 것이 당신을 죽입니다.','Everything kills you.');
   y=note(line,y,9);
-  if(S.poly)note(`변이된 채로 죽은 횟수 ${N(S.poly)}번. 양으로 죽는 건 누구에게나 일어나는 일입니다.`,y+14,10,DIM)}},
+  if(S.poly)note(t(`변이된 채로 죽은 횟수 ${N(S.poly)}번. 양으로 죽는 건 누구에게나 일어나는 일입니다.`,`Died while polymorphed: ${N(S.poly)} times. Dying as a sheep happens to everyone.`),y+14,10,DIM)}},
 {pal:'purple',draw(S){
-  let y=frame(S,'천적 TOP '+S.killerTop.length,'누가 당신을\n죽였나');
-  if(!S.killerTop.length){note('놀랍게도 적에게는 한 번도 죽지 않았습니다. 전부 환경(과 본인) 탓입니다.',y+80,2);return}
+  let y=frame(S,t('천적 TOP ','Nemesis TOP ')+S.killerTop.length,t('누가 당신을\n죽였나','Who killed you'));
+  if(!S.killerTop.length){note(t('놀랍게도 적에게는 한 번도 죽지 않았습니다. 전부 환경(과 본인) 탓입니다.','Amazingly, no enemy ever killed you. It was all the environment (and you).'),y+80,2);return}
   y=bars(S.killerTop,y+70)+30;
   const lines=[];
-  if(S.selfKills)lines.push(`본인(미나)에게 ${N(S.selfKills)}번. 가장 위험한 적은 지팡이를 든 쪽이었습니다.`);
-  if(S.godKills)lines.push(`성산 수호자에게 ${N(S.godKills)}번. 신들을 분노케 했습니다.`);
-  if(S.hamis)lines.push(`하미스에게 ${N(S.hamis)}번. 하미스는 친구라면서요.`);
-  if(!lines.length)lines.push('이름을 기억해 두세요. 내년에도 만납니다.');
+  if(S.selfKills)lines.push(t(`본인(미나)에게 ${N(S.selfKills)}번. 가장 위험한 적은 지팡이를 든 쪽이었습니다.`,`Yourself (Minä): ${N(S.selfKills)} times. The most dangerous enemy was the one holding the wand.`));
+  if(S.godKills)lines.push(t(`성산 수호자에게 ${N(S.godKills)}번. 신들을 분노케 했습니다.`,`Holy Mountain guardians: ${N(S.godKills)} times. You have angered the gods.`));
+  if(S.hamis)lines.push(t(`하미스에게 ${N(S.hamis)}번. 하미스는 친구라면서요.`,`Hämis: ${N(S.hamis)} times. So much for "Hämis is a friend".`));
+  if(!lines.length)lines.push(t('이름을 기억해 두세요. 내년에도 만납니다.','Remember these names. You will meet again next year.'));
   lines.slice(0,2).forEach((l,k)=>{y=note(l,y,9+k,k?DIM:INK)+14})}},
 {pal:'ice',draw(S){
-  let y=frame(S,'층별 사망','어디서 죽었나');
+  let y=frame(S,t('층별 사망','Deaths by depth'),t('어디서 죽었나','Where you died'));
   const zc={'성스러운 산':'#f5c542','평행세계':'#b98cff','그 아래 (지옥)':'#ff5a5f'};
-  y=bars(S.zones.map(([n,v])=>[n,v,zc[n]]),y+50,{rh:Math.min(118,Math.floor(1050/Math.max(S.zones.length,1)))})+20;
+  y=bars(S.zones.map(([n,v])=>[zn(n),v,zc[n]]),y+50,{rh:Math.min(118,Math.floor(1050/Math.max(S.zones.length,1)))})+20;
   const p=S.deaths?Math.round(S.beforeHM/S.deaths*100):0;
-  y=note(`사망의 ${p}%는 첫 번째 성스러운 산을 보기도 전이었습니다.`,y,9);
-  txt('사망 좌표의 깊이 기준 추정',M,y+14,28,DIM,{i:10})}},
+  y=note(t(`사망의 ${p}%는 첫 번째 성스러운 산을 보기도 전이었습니다.`,`${p}% of your deaths came before you ever saw the first Holy Mountain.`),y,9);
+  txt(t('사망 좌표의 깊이 기준 추정','Estimated from the depth of each death position'),M,y+14,28,DIM,{i:10})}},
 {pal:'blood',draw(S){
-  let y=frame(S,'죽음의 지도','당신이 남긴 흔적');
+  let y=frame(S,t('죽음의 지도','Map of death'),t('당신이 남긴 흔적','The marks you left'));
   const bx=M+150,by=y+50,bw=W-M-bx,bh=1060,X0=-18000,X1=18000,Y0=-2500,Y1=16500;
   rect(bx,by,bw,bh,'#00000055');
   const py=v=>by+(v-Y0)/(Y1-Y0)*bh,px=v=>bx+(v-X0)/(X1-X0)*bw;
   let last=-99;for(const [n,zy] of ZONES){if(n==='성스러운 산'||zy<0)continue;const yy=py(zy);rect(bx,yy,bw,2,'#ffffff18');
-    if(yy-last>34){txt(n.replace(' (지옥)',''),bx-14,yy+2,24,DIM,{align:'right'});last=yy}}
+    if(yy-last>34){txt(zn(n).replace(/ \(.*\)/,''),bx-14,yy+2,24,DIM,{align:'right'});last=yy}}
   rect(px(-400),by,px(1100)-px(-400),bh,'#ffffff08');
   let out=0;const pts=S.R.filter(r=>r.death||r.ending);
   pts.forEach((r,k)=>{const al=ease((T*1.6*pts.length-k)/8);if(al<=0)return;
@@ -431,75 +486,76 @@ const SLIDES=[
     if(off){g.save();g.globalAlpha=al;g.strokeStyle=c;g.lineWidth=3;g.strokeRect(x-7,yy-7,14,14);g.restore()}
     else rect(x-6,yy-6,12,12,c,al*.85)});
   y=by+bh+24;
-  [['사망',ACC],['승리 후 사망','#b98cff'],['엔딩','#f5c542']].forEach(([l,c],k)=>{rect(M+k*270,y+8,22,22,c);txt(l,M+34+k*270,y,30,DIM)});
+  [[t('사망','Death'),ACC],[t('승리 후 사망','Death after win'),'#b98cff'],[t('엔딩','Ending'),'#f5c542']].reduce((x,[l,c])=>{rect(x,y+8,22,22,c);txt(l,x+34,y,30,DIM);g.font=`30px ${FONT}`;return x+34+g.measureText(l).width+44},M);
   y+=64;
-  if(S.deepest)y=note(`가장 깊은 죽음: 깊이 ${N(S.deepest.y)}${Math.abs(S.deepest.x)>WORLD_W/2?' (평행세계)':''}, 사인은 ${cause(S.deepest)}.`,y,9);
-  if(out)txt(`테두리의 빈 네모 ${out}개는 지도 밖(평행세계·심연·하늘)에서의 죽음`,M,y+10,28,DIM,{i:10,maxW:W-2*M})}},
+  if(S.deepest)y=note(t(`가장 깊은 죽음: 깊이 ${N(S.deepest.y)}${Math.abs(S.deepest.x)>WORLD_W/2?' (평행세계)':''}, 사인은 ${cause(S.deepest)}.`,`Deepest death: depth ${N(S.deepest.y)}${Math.abs(S.deepest.x)>WORLD_W/2?' (parallel world)':''}, killed by ${cause(S.deepest)}.`),y,9);
+  if(out)txt(t(`테두리의 빈 네모 ${out}개는 지도 밖(평행세계·심연·하늘)에서의 죽음`,`${out} hollow squares on the border = deaths off the map (parallel worlds, the abyss, the sky)`),M,y+10,28,DIM,{i:10,maxW:W-2*M})}},
 {pal:'gold',draw(S){
-  const r=S.god;let y=frame(S,'올해의 갓런',r?md(r.date)+'의 대서사시':'갓런');if(!r)return;
+  const r=S.god;let y=frame(S,t('올해의 갓런','God run of the year'),r?t(md(r.date)+'의 대서사시','The epic of '+md(r.date)):t('갓런','God run'));if(!r)return;
   y=txt(dur(cnt(r.pt)),M,y+50,fit(dur(r.pt),W-2*M,170),ACC,{i:1,shadow:'#0008'});
   const cw=(W-2*M-30)/2;y+=50;
-  tile(M,y,cw,200,'처치',N(r.kills),3);tile(M+cw+30,y,cw,200,'모은 골드',r.gold>=1e9?'∞':N(r.gold),4);
-  tile(M,y+230,cw,200,'방문한 장소',N(r.places)+'곳',5);tile(M+cw+30,y+230,cw,200,'쏜 주문',N(r.shots)+'발',6);
-  tile(M,y+460,W-2*M,200,'최후',r.dead?(r.ending?'작업 완수':cause(r)+(r.extra?' '+r.extra:'')):'아직 살아 있음',7,'#ff5a5f');
+  tile(M,y,cw,200,t('처치','Kills'),N(r.kills),3);tile(M+cw+30,y,cw,200,t('모은 골드','Gold collected'),r.gold>=1e9?'∞':N(r.gold),4);
+  tile(M,y+230,cw,200,t('방문한 장소','Places visited'),N(r.places)+t('곳',''),5);tile(M+cw+30,y+230,cw,200,t('쏜 주문','Spells cast'),N(r.shots)+t('발',''),6);
+  tile(M,y+460,W-2*M,200,t('최후','The end'),r.dead?(r.ending?t('작업 완수','The Work completed'):cause(r)+extraOf(r)):t('아직 살아 있음','Still alive'),7,'#ff5a5f');
   y+=720;
-  note(!r.dead?'이 런은 아직 끝나지 않았습니다. 조심하세요.':r.ending?`${dur(r.pt)} 만에 황금이 되었습니다.`:
-    `${dur(r.pt)}을 쌓아 올리고, ${cause(r)}(으)로 끝났습니다.${r.win?' 그래도 작업은 완수한 런입니다.':''}`,y,9)}},
+  note(!r.dead?t('이 런은 아직 끝나지 않았습니다. 조심하세요.','This run is not over yet. Be careful.'):r.ending?t(`${dur(r.pt)} 만에 황금이 되었습니다.`,`Turned to gold after ${dur(r.pt)}.`):
+    t(`${dur(r.pt)}을 쌓아 올리고, ${cause(r)}(으)로 끝났습니다.${r.win?' 그래도 작업은 완수한 런입니다.':''}`,`${dur(r.pt)} of progress, ended by ${cause(r)}.${r.win?' The Work was completed on this run, at least.':''}`),y,9)}},
 {pal:'toxic',draw(S){
-  let y=frame(S,'극과 극','기록실')+50;
+  let y=frame(S,t('극과 극','Extremes'),t('기록실','Hall of records'))+50;
   const row=(label,value,sub,i,c)=>{const al=A(i);if(al<=0){y+=250;return}g.save();g.globalAlpha=al;
     rect(M,y,W-2*M,220,'#ffffff10');rect(M,y,8,220,c||ACC);
     txt(label,M+36,y+26,30,DIM);txt(value,M+36,y+72,fit(value,W-2*M-72,64),INK);txt(clip(sub,W-2*M-72,30),M+36,y+158,30,c||ACC);g.restore();y+=250};
   const f=S.fastDeath,w=S.fastWin,ri=S.richest,b=S.bloodiest;
-  if(f)row('최단 사망',dur(f.pt),`${md(f.date)} · ${cause(f)}`,2,'#ff5a5f');
-  if(w)row('최단 클리어',dur(w.pt),`${md(w.date)} · 처치 ${N(w.kills)}`,3,'#f5c542');
-  if(ri)row('최고 부자 런',ri.gold>=1e9?N(ri.gold)+' G':N(ri.gold)+' G',ri.gold>=2147483647?'32비트 정수 한계를 넘겼습니다':`${md(ri.date)} · ${dur(ri.pt)}`,4);
-  if(b)row('최다 처치 런',N(b.kills)+'킬',`${md(b.date)} · ${dur(b.pt)}`,5,'#b98cff');
-  if(f)note(f.pt<60?`${dur(f.pt)} 만에 죽는 것도 재능입니다.`:'빠른 죽음은 빠른 재시작을 의미합니다.',y+20,9)}},
+  if(f)row(t('최단 사망','Fastest death'),dur(f.pt),`${md(f.date)} · ${cause(f)}`,2,'#ff5a5f');
+  if(w)row(t('최단 클리어','Fastest win'),dur(w.pt),t(`${md(w.date)} · 처치 ${N(w.kills)}`,`${md(w.date)} · ${N(w.kills)} kills`),3,'#f5c542');
+  if(ri)row(t('최고 부자 런','Richest run'),ri.gold>=1e9?N(ri.gold)+' G':N(ri.gold)+' G',ri.gold>=2147483647?t('32비트 정수 한계를 넘겼습니다','Past the 32-bit integer limit'):`${md(ri.date)} · ${dur(ri.pt)}`,4);
+  if(b)row(t('최다 처치 런','Bloodiest run'),N(b.kills)+t('킬',' kills'),`${md(b.date)} · ${dur(b.pt)}`,5,'#b98cff');
+  if(f)note(f.pt<60?t(`${dur(f.pt)} 만에 죽는 것도 재능입니다.`,`Dying in ${dur(f.pt)} takes talent.`):t('빠른 죽음은 빠른 재시작을 의미합니다.','A quick death means a quick restart.'),y+20,9)}},
 {pal:'toxic',draw(S){
-  let y=frame(S,'처치','복수는 했습니다');
+  let y=frame(S,t('처치','Kills'),t('복수는 했습니다','You got your revenge'));
   y=txt(N(cnt(S.kills)),M,y+30,fit(N(S.kills),W-2*M,230),ACC,{i:1,shadow:'#0008'});
-  y=txt('마리 처치',M,y,48,INK,{i:2});
+  y=txt(t('마리 처치','enemies killed'),M,y,48,INK,{i:2});
   y=bars(S.killTop.slice(0,6),y+50,{rh:118,i:3})+16;
-  note(`쏜 주문 ${N(S.shots)}발. 명중률은 계산하지 않기로 했습니다.`,y,10,DIM)}},
+  note(t(`쏜 주문 ${N(S.shots)}발. 명중률은 계산하지 않기로 했습니다.`,`${N(S.shots)} spells cast. We decided not to calculate accuracy.`),y,10,DIM)}},
 {pal:'mana',draw(S){
-  let y=frame(S,'생존 깔때기','얼마나 깊이\n내려갔나');
+  let y=frame(S,t('생존 깔때기','Survival funnel'),t('얼마나 깊이\n내려갔나','How deep\ndid you get'));
   const f=S.funnel,mx=Math.max(f[0][1],1),rh=100;y+=60;
   f.forEach(([n,v],k)=>{const al=A(2+k*.8);if(al<=0)return;const w=Math.max(10,(W-2*M)*v/mx*al),last=k===f.length-1;
     g.save();g.globalAlpha=al;rect((W-w)/2,y+k*rh,w,rh-14,last?'#f5c542':ACC,last?1:1-k*.07);
-    if(w>440)txt(`${n}  ${N(v)}`,W/2,y+k*rh+22,40,'#06101f',{align:'center'});
-    else txt(`${n}  ${N(v)}`,(W+w)/2+20,y+k*rh+22,40,last?'#f5c542':INK);g.restore()});
+    const lb=`${({'Underground Jungle':'Jungle','Temple of the Art':'Temple'})[zn(n)]||zn(n)}  ${N(v)}`;g.font=`40px ${FONT}`;
+    if(w>g.measureText(lb).width+50)txt(lb,W/2,y+k*rh+22,40,'#06101f',{align:'center'});
+    else{const fs=fit(lb,W-M-(W+w)/2-20,40);txt(lb,(W+w)/2+20,y+k*rh+22+(40-fs)/2,fs,last?'#f5c542':INK)}g.restore()});
   y+=f.length*rh+30;
   const lab=f[8][1];
-  y=note(`런 ${N(f[0][1])}번 중 연구소에 발을 들인 건 ${N(lab)}번, 끝을 본 건 ${N(f[9][1])}번.`,y,10);
-  note(`올해 밟아본 지역은 ${N(S.biomes)}종류.`,y+12,11,DIM)}},
+  y=note(t(`런 ${N(f[0][1])}번 중 연구소에 발을 들인 건 ${N(lab)}번, 끝을 본 건 ${N(f[9][1])}번.`,`Of ${N(f[0][1])} runs, ${N(lab)} reached the Laboratory and ${N(f[9][1])} saw the end.`),y,10);
+  note(t(`올해 밟아본 지역은 ${N(S.biomes)}종류.`,`Different biomes visited: ${N(S.biomes)}.`),y+12,11,DIM)}},
 {pal:'lava',draw(S){
-  let y=frame(S,'잡다한 숫자','굳이 세어 봤습니다')+60;
-  const cw=(W-2*M-30)/2,t=[['발차기',N(S.kicks)+'회'],['쏜 주문',N(S.shots)+'발'],['받은 피해',N(S.dmgTaken)+' HP'],['모은 골드',N(S.gold)+' G'],
-    ['지팡이 편집',N(S.wandsEdited)+'회'],['순간이동',N(S.teleports)+'회']];
-  t.forEach(([l,v],k)=>tile(M+(k%2)*(cw+30),y+Math.floor(k/2)*250,cw,220,l,v,2+k));
+  let y=frame(S,t('잡다한 숫자','Assorted numbers'),t('굳이 세어 봤습니다','We counted anyway'))+60;
+  const cw=(W-2*M-30)/2,tl=[[t('발차기','Kicks'),N(S.kicks)+t('회','')],[t('쏜 주문','Spells cast'),N(S.shots)+t('발','')],[t('받은 피해','Damage taken'),N(S.dmgTaken)+' HP'],[t('모은 골드','Gold collected'),N(S.gold)+' G'],
+    [t('지팡이 편집','Wand edits'),N(S.wandsEdited)+t('회','')],[t('순간이동','Teleports'),N(S.teleports)+t('회','')]];
+  tl.forEach(([l,v],k)=>tile(M+(k%2)*(cw+30),y+Math.floor(k/2)*250,cw,220,l,v,2+k));
   y+=3*250+40;
-  y=note(`발차기 ${N(S.kicks)}회. 그중 프로판 탱크가 몇 개였는지는 본인만 압니다.`,y,9);
-  note(`받은 피해는 기본 체력 ${N(S.dmgTaken/100)}줄 분량입니다.`+(S.dmgGlitch?` (피해량이 100만을 넘긴 런 ${S.dmgGlitch}개는 뺐습니다)`:''),y+14,10,DIM)}},
+  y=note(t(`발차기 ${N(S.kicks)}회. 그중 프로판 탱크가 몇 개였는지는 본인만 압니다.`,`${N(S.kicks)} kicks. Only you know how many of those were propane tanks.`),y,9);
+  note(t(`받은 피해는 기본 체력 ${N(S.dmgTaken/100)}줄 분량입니다.`,`Damage taken equals ${N(S.dmgTaken/100)} full starting health bars.`)+(S.dmgGlitch?t(` (피해량이 100만을 넘긴 런 ${S.dmgGlitch}개는 뺐습니다)`,` (${S.dmgGlitch} runs with over 1M damage were left out)`):''),y+14,10,DIM)}},
 {pal:'ice',draw(S){
-  let y=frame(S,'달력','언제 내려갔나')+60;
+  let y=frame(S,t('달력','Calendar'),t('언제 내려갔나','When you descended'))+60;
   const m=S.months,mx=Math.max(...m.map(v=>v[1]),1),bw=(W-2*M)/Math.max(m.length,1);
   m.forEach(([l,v],k)=>{const hh=520*v/mx*A(2+k*.5);rect(M+k*bw+8,y+560-hh,bw-16,hh,ACC);
     txt(N(v),M+k*bw+bw/2,y+560-hh-40,30,INK,{align:'center',i:3+k*.5});txt(l,M+k*bw+bw/2,y+578,m.length>8?24:30,DIM,{align:'center'})});
   y+=680;
-  if(S.busy)y=note(`가장 불타오른 날은 ${md(S.busy[0])}. 하루에 런 ${N(S.busy[1])}번.`,y,8);
-  y=note(`${N(S.days)}일 플레이, 최장 ${N(S.streak)}일 연속.`,y+12,9,DIM);
-  if(m.length>1){const b=maxBy(m,v=>v[1]);note(`${b[0]}에만 ${N(b[1])}번 내려갔습니다. 무슨 일 있었나요.`,y+12,10,DIM)}}},
+  if(S.busy)y=note(t(`가장 불타오른 날은 ${md(S.busy[0])}. 하루에 런 ${N(S.busy[1])}번.`,`Busiest day: ${md(S.busy[0])}. ${N(S.busy[1])} runs in one day.`),y,8);
+  y=note(t(`${N(S.days)}일 플레이, 최장 ${N(S.streak)}일 연속.`,`${N(S.days)} days played, longest streak ${N(S.streak)} days.`),y+12,9,DIM);
+  if(m.length>1){const b=maxBy(m,v=>v[1]);note(t(`${b[0]}에만 ${N(b[1])}번 내려갔습니다. 무슨 일 있었나요.`,`${N(b[1])} descents in ${b[0].replace('\n',' ')} alone. Is everything okay?`),y+12,10,DIM)}}},
 {pal:'gold',skip:S=>!S.flags,draw(S){
-  const F=S.flags;let y=frame(S,'진행도 · 전체 기간','지금까지 쌓은 것')+60;
-  const cw=(W-2*M-30)/2,t=[['해금한 주문',N(F.spells)+'개'],['써본 퍽',N(F.perks)+'종'],['잡은 보스',N(F.bosses)+'종'],['지식의 오브',N(F.orbs)+'개'],
-    ['찾은 비밀',N(F.secrets)+'개'],['본 엔딩',N(F.endings)+'종']];
-  t.forEach(([l,v],k)=>tile(M+(k%2)*(cw+30),y+Math.floor(k/2)*250,cw,220,l,v,2+k));
+  const F=S.flags;let y=frame(S,t('진행도 · 전체 기간','Progress · all time'),t('지금까지 쌓은 것','What you have built up'))+60;
+  const cw=(W-2*M-30)/2,tl=[[t('해금한 주문','Spells unlocked'),N(F.spells)+t('개','')],[t('써본 퍽','Perks picked'),N(F.perks)+t('종','')],[t('잡은 보스','Bosses defeated'),N(F.bosses)+t('종','')],[t('지식의 오브','Orbs of knowledge'),N(F.orbs)+t('개','')],
+    [t('찾은 비밀','Secrets found'),N(F.secrets)+t('개','')],[t('본 엔딩','Endings seen'),N(F.endings)+t('종','')]];
+  tl.forEach(([l,v],k)=>tile(M+(k%2)*(cw+30),y+Math.floor(k/2)*250,cw,220,l,v,2+k));
   y+=3*250+40;
-  y=note(F.ngplus?'뉴 게임+까지 다녀왔습니다. 돌아올 수 없는 강을 건넜군요.':'아직 뉴 게임+는 열지 않았습니다. 세계는 넓습니다.',y,9);
-  note('세이브에 기록된 누적 해금 기준',y+14,10,DIM)}},
+  y=note(F.ngplus?t('뉴 게임+까지 다녀왔습니다. 돌아올 수 없는 강을 건넜군요.','You have been to New Game+. There is no going back.'):t('아직 뉴 게임+는 열지 않았습니다. 세계는 넓습니다.','New Game+ is still unopened. The world is big.'),y,9);
+  note(t('세이브에 기록된 누적 해금 기준','Based on cumulative unlocks recorded in the save'),y+14,10,DIM)}},
 {pal:'purple',draw(S){
-  frame(S,'당신의 노이타 유형','올해의 당신은');
+  frame(S,t('당신의 노이타 유형','Your Noita type'),t('올해의 당신은','This year you were'));
   sprite(W/2-15*11,470,22);
   const p=S.persona,s=fit(p[0],W-2*M,120);
   let y=txt(p[0],W/2,900,s,ACC,{align:'center',i:2,lh:1.15,shadow:'#000a'});
@@ -513,13 +569,13 @@ const SLIDES=[
   txt(S.label,W/2,250,64,INK,{align:'center',i:.5});
   const p=S.persona[0].replace('\n',' ');txt(p,W/2,360,fit(p,W-2*M,56),'#b98cff',{align:'center',i:1});
   const cw=(W-2*M-30)/2,y=480,g0=S.god;
-  const t=[['런',N(S.runs)+'번'],['플레이 시간',N(S.seconds/3600)+'시간'],['사망',N(S.deaths)+'번','#ff5a5f'],['작업 완수',N(S.wins)+'번'],
-    ['사인 1위',S.dmgTop[0]?`${S.dmgTop[0][0]} ×${S.dmgTop[0][1]}`:'-','#ff8a3d'],['천적',S.killerTop[0]?`${S.killerTop[0][0]} ×${S.killerTop[0][1]}`:'없음','#b98cff'],
-    ['최다 사망 지역',S.zoneTop?`${S.zoneTop[0]} ×${S.zoneTop[1]}`:'-','#7fe3e6'],['처치',N(S.kills)+'마리','#8ee04a'],
-    ['갓런',g0?dur(g0.pt):'-'],['갓런의 최후',g0?(!g0.dead?'생존 중':g0.ending?'작업 완수':cause(g0)):'-','#ff5a5f']];
-  t.forEach(([l,v,c],k)=>tile(M+(k%2)*(cw+30),y+Math.floor(k/2)*232,cw,204,l,v,2+k*.6,c));
+  const tl=[[t('런','Runs'),N(S.runs)+t('번','')],[t('플레이 시간','Playtime'),N(S.seconds/3600)+t('시간',' h')],[t('사망','Deaths'),N(S.deaths)+t('번',''),'#ff5a5f'],[t('작업 완수','Wins (The Work)'),N(S.wins)+t('번','')],
+    [t('사인 1위','Top cause of death'),S.dmgTop[0]?`${S.dmgTop[0][0]} ×${S.dmgTop[0][1]}`:'-','#ff8a3d'],[t('천적','Nemesis'),S.killerTop[0]?`${S.killerTop[0][0]} ×${S.killerTop[0][1]}`:t('없음','none'),'#b98cff'],
+    [t('최다 사망 지역','Deadliest area'),S.zoneTop?`${zn(S.zoneTop[0])} ×${S.zoneTop[1]}`:'-','#7fe3e6'],[t('처치','Kills'),N(S.kills)+t('마리',''),'#8ee04a'],
+    [t('갓런','God run'),g0?dur(g0.pt):'-'],[t('갓런의 최후','God run ended by'),g0?(!g0.dead?t('생존 중','still alive'):g0.ending?t('작업 완수','The Work'):cause(g0)):'-','#ff5a5f']];
+  tl.forEach(([l,v,c],k)=>tile(M+(k%2)*(cw+30),y+Math.floor(k/2)*232,cw,204,l,v,2+k*.6,c));
   rect(M,H-150,W-2*M,4,'#ffffff22');
-  txt('나의 노이타 정산',M,H-122,32,ACC);txt('비공식 팬메이드',W-M,H-118,26,DIM,{align:'right'})}}
+  txt(t('나의 노이타 정산','My year in Noita'),M,H-122,32,ACC);txt(t('비공식 팬메이드','unofficial fan project'),W-M,H-118,26,DIM,{align:'right'})}}
 ];
 
 /* ═════════════ 뷰어 ═════════════ */
@@ -536,7 +592,7 @@ function setYear(y){S=compute(y);list=SLIDES.filter(s=>!s.skip||!s.skip(S));
 async function startViewer(){
   $('landing').hidden=true;$('viewer').hidden=false;
   const years=[...new Set(DATA.runs.map(r=>r.date.getFullYear()))].sort();
-  $('years').innerHTML=[...years,'all'].map(y=>`<button class="chip" data-y="${y}">${y==='all'?'전체 기간':y}</button>`).join('');
+  $('years').innerHTML=[...years,'all'].map(y=>`<button class="chip" data-y="${y}">${y==='all'?t('전체 기간','All time'):y}</button>`).join('');
   [...$('years').children].forEach(b=>b.onclick=()=>setYear(b.dataset.y==='all'?'all':+b.dataset.y));
   try{await Promise.race([document.fonts.load(`40px "DungGeunMo"`,'노이타 Noita 123'),new Promise(r=>setTimeout(r,2500))])}catch{}
   setYear(years[years.length-1]);
@@ -545,9 +601,9 @@ const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTi
 const blobOf=()=>new Promise(r=>{cancelAnimationFrame(raf);render(idx,1);$('cv').toBlob(r,'image/png')});
 const fname=i=>`noita-wrapped-${S.label.replace(' ','-').toLowerCase()}-${String(i+1).padStart(2,'0')}.png`;
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
-$('save').onclick=async()=>{download(await blobOf(),fname(idx));toast('저장했어요')};
-$('copy').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':await blobOf()})]);toast('복사했어요. 붙여넣기만 하면 됩니다')}catch{toast('복사 실패. PNG 저장을 써주세요')}};
-$('saveAll').onclick=async()=>{const keep=idx;for(let i=0;i<list.length;i++){idx=i;download(await blobOf(),fname(i));await new Promise(r=>setTimeout(r,250))}idx=keep;render(idx,1);toast(`${list.length}장 저장했어요`)};
+$('save').onclick=async()=>{download(await blobOf(),fname(idx));toast(t('저장했어요','Saved'))};
+$('copy').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':await blobOf()})]);toast(t('복사했어요. 붙여넣기만 하면 됩니다','Copied. Just paste it'))}catch{toast(t('복사 실패. PNG 저장을 써주세요','Copy failed. Use Save PNG instead'))}};
+$('saveAll').onclick=async()=>{const keep=idx;for(let i=0;i<list.length;i++){idx=i;download(await blobOf(),fname(i));await new Promise(r=>setTimeout(r,250))}idx=keep;render(idx,1);toast(t(`${list.length}장 저장했어요`,`Saved ${list.length} cards`))};
 $('back').onclick=()=>{$('viewer').hidden=true;$('landing').hidden=false};
 $('prev').onclick=()=>show(idx-1);$('next').onclick=()=>show(idx+1);
 addEventListener('keydown',e=>{if($('viewer').hidden)return;
